@@ -14,7 +14,7 @@ export type NodeId =
   | 'orbi'
   | 'laptop' // a WiFi client behind the Orbi
   | 'pc'
-  | 'tent-hub' // grow tent controller, wired to the switch (VLAN 30 when enabled)
+  | 'tent-hub' // grow tent controller, wired to the switch (VLAN 20 when enabled)
   | 'tent-sensor'
   | 'tent-fan'
   | 'tent-light';
@@ -55,7 +55,7 @@ export interface TopoLink {
   id: LinkId;
   a: NodeId;
   b: NodeId;
-  /** Text shown on or near the link, e.g. "Gi1/0/4". */
+  /** Text shown on or near the link, e.g. "Gi1/0/2". */
   label?: string;
   /** Cable color, e.g. '#f2c200' for the yellow cable. */
   color?: string;
@@ -94,15 +94,14 @@ export type SnippetKey =
   | 'proxmoxNetwork' // /etc/network/interfaces: vmbr0 (LAN, built-in NIC), vmbr1 (WAN, USB NIC)
   | 'opnsenseInterfaces' // WAN/LAN assignment + addressing
   | 'opnsenseOutboundNat' // automatic outbound NAT for LAN (and IoT)
-  | 'opnsenseVlan30' // VLAN 30 device + IOT interface + DHCP
+  | 'opnsenseVlan20' // VLAN 20 device + IOT interface + DHCP
   | 'opnsenseIotRules' // IOT rules: block to LAN net, allow DNS, allow internet
-  | 'iosBaseline' // hostname, VLAN 1 mgmt SVI, default gateway
-  | 'iosPort1Access' // Gi1/0/1 as a plain access port (before VLANs)
-  | 'iosPort1Trunk' // Gi1/0/1 as trunk, native VLAN 1, allowed 1,30
-  | 'iosOrbiPort' // Gi1/0/2 (yellow) access port to the Orbi
-  | 'iosPcPort' // Gi1/0/4 (grey) access port to the PC
-  | 'iosTentAccessPort' // Gi1/0/10 access VLAN 30 for the tent hub
-  | 'iosVlan30' // vlan 30 / name IOT
+  | 'iosBaseline' // hostname, VLANs, VLAN 99 mgmt SVI, default gateway
+  | 'iosPort1Trunk' // Gi1/0/1 as trunk, native VLAN 10
+  | 'iosOrbiPort' // Gi1/0/4 (yellow) trunk to the Orbi
+  | 'iosPcPort' // Gi1/0/2 (grey) access port to the PC
+  | 'iosTentAccessPort' // Gi1/0/3 access VLAN 20 for the tent hub
+  | 'iosVlan20' // vlan 20 / name IOT
   | 'iosLinkTroubleshoot' // show interfaces status / counters / errdisable etc.
   | 'orbiApMode' // steps to switch the Orbi to AP mode
   | 'orbiRouterMode'; // what router mode does (its own DHCP/NAT)
@@ -189,7 +188,7 @@ export interface SolveResult {
   status: string;
   /** Nodes not listed are 'normal'. */
   nodes?: Partial<Record<NodeId, NodeState>>;
-  /** Optional per-link label overrides, e.g. { lan: 'trunk: VLAN 1, 30' }. */
+  /** Optional per-link label overrides, e.g. { lan: 'trunk: VLAN 10, 30' }. */
   linkLabels?: Partial<Record<LinkId, string>>;
   /** Optional bullet points shown under the status (e.g. troubleshooting steps). */
   details?: string[];

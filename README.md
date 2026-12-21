@@ -15,7 +15,7 @@ Instead of reading a static diagram, you change one thing at a time (unplug a ca
 | 1 | **The core path** | Follow a packet from the PC through the switch, OPNsense and the modem to the internet, and see where NAT happens. |
 | 2 | **The Orbi is down** | The yellow cable's link is down; work through layer 1 and layer 2 checks (cable, `shutdown`, err-disabled, wrong VLAN) to find out why. |
 | 3 | **Double NAT** | Flip the Orbi from AP mode to router mode and see the second NAT and second subnet that appear. |
-| 4 | **IoT VLAN** | Put the grow tent on VLAN 30 and watch OPNsense allow DNS and internet but block the LAN. |
+| 4 | **IoT VLAN** | Put the grow tent on VLAN 20 and watch OPNsense allow DNS and internet but block the LAN. |
 
 ## The real hardware
 
@@ -23,23 +23,23 @@ Instead of reading a static diagram, you change one thing at a time (unplug a ca
 |---|---|
 | **ARRIS cable modem** | Pure modem (no routing); hands the public IP to OPNsense. |
 | **OPNsense VM on Proxmox** | Firewall, router, NAT, DHCP and DNS. Runs on a mini PC: a **USB NIC** is the WAN bridge (`vmbr1`), the **built-in NIC** is the LAN bridge (`vmbr0`). |
-| **Cisco Catalyst 3650 24 PoE+** | Core switch. `Gi1/0/1` is an 802.1Q trunk to OPNsense carrying VLAN 1 (LAN) and VLAN 30 (IoT). |
-| **Netgear Orbi** | WiFi in AP mode on `Gi1/0/2` (the yellow cable), so there is one network and one NAT. |
-| **PC** | Wired client on `Gi1/0/4` (the grey cable), `192.168.1.50`. |
-| **Grow tent IoT** | Controller hub plus sensor, fan and light on **VLAN 30** (`192.168.30.0/24`), isolated from the LAN. |
+| **Cisco Catalyst 3650 24 PoE+** | Core switch. `Gi1/0/1` is an 802.1Q trunk to OPNsense: VLAN 10 native, plus 20, 30, 40 and 99. |
+| **Netgear Orbi** | WiFi in AP mode on `Gi1/0/4` (the yellow cable), so there is one network and one NAT. |
+| **PC** | Wired client on `Gi1/0/2` (the grey cable), `192.168.10.125`. |
+| **Grow tent IoT** | Controller hub plus sensor, fan and light on **VLAN 20** (`192.168.20.0/24`), isolated from the LAN. |
 
 ```mermaid
 flowchart LR
   inet((Internet)) -- coax --> modem[ARRIS modem]
   modem -- "USB NIC → vmbr1 (WAN)" --> opn
   subgraph px[Proxmox mini PC]
-    opn["OPNsense VM<br/>LAN 192.168.1.1<br/>IOT 192.168.30.1"]
+    opn["OPNsense VM<br/>LAN 192.168.10.1<br/>IOT 192.168.20.1"]
   end
-  opn -- "built-in NIC → vmbr0<br/>trunk VLAN 1 + 30" --> sw[Cisco Catalyst 3650<br/>24 PoE+]
-  sw -- "Gi1/0/2 yellow · VLAN 1" --> orbi[Netgear Orbi<br/>AP mode]
+  opn -- "built-in NIC → vmbr0<br/>trunk VLAN 10 + 20" --> sw[Cisco Catalyst 3650<br/>24 PoE+]
+  sw -- "Gi1/0/4 yellow · VLAN 10" --> orbi[Netgear Orbi<br/>AP mode]
   orbi -. WiFi .-> laptop[Laptop]
-  sw -- "Gi1/0/4 grey · VLAN 1" --> pc[PC]
-  sw -- "Gi1/0/10 · VLAN 30" --> hub[Grow tent hub]
+  sw -- "Gi1/0/2 grey · VLAN 10" --> pc[PC]
+  sw -- "Gi1/0/3 · VLAN 20" --> hub[Grow tent hub]
   hub --- sensor[Sensor]
   hub --- fan[Fan]
   hub --- light[Light]
@@ -70,9 +70,9 @@ src/ui/           lesson list, controls, status bar, device panel
    export const myLesson: Lesson = {
      id: 'pc-ping',
      title: 'Ping the gateway',
-     intro: 'The PC pings OPNsense at 192.168.1.1.',
+     intro: 'The PC pings OPNsense at 192.168.10.1.',
      params: [{ id: 'grey', type: 'toggle', label: 'Grey cable', default: true }],
-     actions: [{ id: 'ping', label: 'Ping 192.168.1.1' }],
+     actions: [{ id: 'ping', label: 'Ping 192.168.10.1' }],
      solve({ params, action }) {
        const up = params.grey === true;
        return {
@@ -80,9 +80,9 @@ src/ui/           lesson list, controls, status bar, device panel
          flows: action === 'ping'
            ? [up
                ? { path: ['pc', 'switch', 'opnsense'], verdict: 'allow', label: 'ping' }
-               : { path: ['pc'], verdict: 'block', label: 'ping', reason: 'No link on Gi1/0/4' }]
+               : { path: ['pc'], verdict: 'block', label: 'ping', reason: 'No link on Gi1/0/2' }]
            : [],
-         status: up ? 'The PC has a link on Gi1/0/4.' : 'Gi1/0/4 is notconnect.',
+         status: up ? 'The PC has a link on Gi1/0/2.' : 'Gi1/0/2 is notconnect.',
        };
      },
    };

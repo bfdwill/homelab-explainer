@@ -11,10 +11,10 @@ home lab by letting you flip switches and watch packets move. Hosted on Vercel.
 | WAN (example) | `203.0.113.45` via ISP DHCP (documentation range, not my real IP) |
 | Proxmox host | mini PC. Built-in NIC → `vmbr0` (LAN). USB NIC → `vmbr1` (WAN) |
 | OPNsense VM | `vtnet0` = LAN on vmbr0, `vtnet1` = WAN on vmbr1 |
-| LAN | `192.168.1.0/24`, OPNsense `192.168.1.1`, switch mgmt `192.168.1.3`, PC `192.168.1.50` |
-| Orbi | yellow cable to `Gi1/0/2`. AP mode: `192.168.1.2`. Router mode: WAN `192.168.1.2`, own LAN `10.0.0.0/24` (gateway `10.0.0.1`) |
-| Switch | Cisco Catalyst 3650-24PS (WS-C3650-24PS). Uplink `Gi1/0/1`, Orbi `Gi1/0/2`, PC `Gi1/0/4` (grey), tent hub `Gi1/0/10` |
-| IoT VLAN | VLAN 30 `IOT`, `192.168.30.0/24`, gateway `192.168.30.1` (OPNsense `vtnet0.30`), tent hub `192.168.30.20` |
+| LAN | `192.168.10.0/24`, OPNsense `192.168.10.1`, switch mgmt `192.168.99.2`, PC `192.168.10.125` |
+| Orbi | yellow cable to `Gi1/0/4`. AP mode: `192.168.10.20`. Router mode: WAN `192.168.10.20`, own LAN `192.168.1.0/24` (gateway `192.168.1.1`) |
+| Switch | Cisco Catalyst 3650-24PS (WS-C3650-24PS). Uplink `Gi1/0/1`, Orbi `Gi1/0/4`, PC `Gi1/0/2` (grey), tent hub `Gi1/0/3` |
+| IoT VLAN | VLAN 20 `IOT`, `192.168.20.0/24`, gateway `192.168.20.1` (OPNsense `vtnet0.20`), tent hub `192.168.20.100` |
 
 ## File structure
 
