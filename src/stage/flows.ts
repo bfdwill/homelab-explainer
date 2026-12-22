@@ -47,7 +47,7 @@ export class FlowPlayer {
   private loopTotal = 0;
   private calloutCount = new Map<NodeId, number>();
   private linkPairs = new Set<string>();
-  /** Nodes drawn inside a frame (e.g. OPNsense in Proxmox): their top edge sits under the frame header. */
+  /** Nodes drawn inside a frame (e.g. OPNsense in the mini PC): their top edge sits under the frame header. */
   private framed = new Set<NodeId>();
 
   constructor(

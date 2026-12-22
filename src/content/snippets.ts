@@ -4,7 +4,7 @@
  * Conventions:
  * - IPs, ports and interface names match the "Shared facts" table in PLAN.md.
  * - 203.0.113.0/24 is a documentation range (RFC 5737); it is not a real WAN IP.
- * - NIC names (enp1s0, enx...) are examples; yours will differ.
+ * - igc0 / em0 are the real OPNsense device names; yours may differ.
  * - No real secrets: anything in <angle brackets> is a placeholder.
  * - OPNsense is configured in its web GUI, so OPNsense snippets are written as
  *   "menu path + settings". Menu paths are for OPNsense 26.1.
@@ -12,60 +12,14 @@
 import type { Snippet, SnippetKey } from '../types';
 
 export const snippets: Record<SnippetKey, Snippet> = {
-  // ---------------------------------------------------------------- Proxmox
-  proxmoxNetwork: {
-    title: 'Proxmox: /etc/network/interfaces',
-    lang: 'shell',
-    code: `# /etc/network/interfaces on the Proxmox VE host (ifupdown2)
-auto lo
-iface lo inet loopback
-
-# Built-in NIC. Example name: check yours with \`ip -br link\`.
-auto enp1s0
-iface enp1s0 inet manual
-
-# USB NIC. USB adapters get MAC-based names like enx<mac>; yours will differ.
-auto enx001122334455
-iface enx001122334455 inet manual
-
-# vmbr0 = LAN bridge on the built-in NIC.
-# The host's management IP lives here (untagged = VLAN 10 on the switch).
-# VLAN-aware so tagged VLAN 20 frames from the switch trunk reach the VM.
-auto vmbr0
-iface vmbr0 inet static
-        address <host-management-IP>/24
-        gateway 192.168.10.1
-        bridge-ports enp1s0
-        bridge-stp off
-        bridge-fd 0
-        bridge-vlan-aware yes
-        bridge-vids 2-4094
-
-# vmbr1 = WAN bridge on the USB NIC, cabled to the ARRIS modem.
-# No IP on purpose: the host must never have an address on the internet side.
-# Only the OPNsense VM (vtnet1) gets the public IP via ISP DHCP.
-auto vmbr1
-iface vmbr1 inet manual
-        bridge-ports enx001122334455
-        bridge-stp off
-        bridge-fd 0
-
-# Apply with: ifreload -a
-#
-# OPNsense VM NICs (qm config <vmid>), both VirtIO, no VLAN tag set:
-#   net0: virtio=<mac>,bridge=vmbr0     -> vtnet0 (LAN + VLAN 20 trunk)
-#   net1: virtio=<mac>,bridge=vmbr1     -> vtnet1 (WAN)`,
-    note:
-      'USB NICs are the weak link: use a solid chipset (e.g. Realtek RTL8153/RTL8156 or ASIX AX88179), a short cable, a rear USB 3 port, and disable USB autosuspend if the link drops. Leaving the VM NIC untagged on a VLAN-aware bridge lets the VM see untagged LAN plus tagged VLAN 20.',
-  },
-
   // ---------------------------------------------------------------- OPNsense
   opnsenseInterfaces: {
-    title: 'OPNsense: WAN and LAN',
+    title: 'OPNsense: interface assignments',
     lang: 'opnsense',
     code: `Interfaces ▸ Assignments
-  WAN  -> vtnet1   (VirtIO NIC on vmbr1, USB NIC, cabled to the modem)
-  LAN  -> vtnet0   (VirtIO NIC on vmbr0, built-in NIC, cabled to switch Gi1/0/1)
+  WAN  -> igc0     (M.2 2.5Gb Ethernet adapter, cabled to the modem)
+  LAN  -> em0      (built-in NIC, cabled to switch Gi1/0/1)
+  IOT  -> vlan02   (parent em0, tag 20)
 
 Interfaces ▸ [WAN]
   Enable                      : checked
@@ -73,7 +27,7 @@ Interfaces ▸ [WAN]
   Block private networks      : checked
   Block bogon networks        : checked
   -> ISP DHCP hands out the public IP, e.g. 203.0.113.45 (documentation example)
-     The ARRIS is a pure modem, so the public IP lands directly on vtnet1.
+     The ARRIS is a pure modem, so the public IP lands directly on igc0.
 
 Interfaces ▸ [LAN]
   Enable                      : checked
@@ -83,7 +37,7 @@ Interfaces ▸ [LAN]
   Block private networks      : unchecked (LAN *is* a private network)
 
 Interfaces ▸ Settings
-  Hardware CRC / TSO / LRO    : disabled (the defaults; recommended with VirtIO)`,
+  Hardware CRC / TSO / LRO    : disabled (the defaults)`,
     note:
       'Cable modems often bind to the first MAC they see: after swapping what is plugged into the ARRIS, power-cycle the modem so OPNsense gets a lease.',
   },
@@ -103,8 +57,8 @@ Interfaces ▸ Settings
   enabled internal interface's subnet.
 
 # Illustrative pf equivalent (what the generated rule amounts to):
-#   nat on vtnet1 inet from 192.168.10.0/24  to any -> (vtnet1) port 1024:65535
-#   nat on vtnet1 inet from 192.168.20.0/24 to any -> (vtnet1) port 1024:65535`,
+#   nat on igc0 inet from 192.168.10.0/24  to any -> (igc0) port 1024:65535
+#   nat on igc0 inet from 192.168.20.0/24 to any -> (igc0) port 1024:65535`,
     note:
       'Only switch to Hybrid or Manual mode if you need custom rules (e.g. a static source port for a game console); Manual stops auto-adding new subnets.',
   },
@@ -114,11 +68,10 @@ Interfaces ▸ Settings
     lang: 'opnsense',
     code: `1) Create the VLAN device
 Interfaces ▸ Devices ▸ VLAN  (older releases: Interfaces ▸ Other Types ▸ VLAN)
-  Parent      : vtnet0 (LAN)
+  Parent      : em0 (LAN)
   VLAN tag    : 20
-  Description : IOT
-  -> OPNsense names the device itself (e.g. vlan01 or vtnet0_vlan20, depending
-     on version). This explainer calls it vtnet0.20.
+  Description : IoT-GrowTent
+  -> OPNsense names the device itself. Here it is vlan02.
 
 2) Assign it
 Interfaces ▸ Assignments
@@ -135,7 +88,7 @@ Services > Dnsmasq DNS & DHCP > DHCP ranges
   Interface : IOT
   Range     : 192.168.20.100 - 192.168.20.150`,
     note:
-      'The tagged frames only arrive if the switch trunks VLAN 20 on Gi1/0/1 and the Proxmox bridge vmbr0 is VLAN-aware.',
+      'The tagged frames only arrive if the switch trunks VLAN 20 on Gi1/0/1.',
   },
 
   opnsenseIotRules: {

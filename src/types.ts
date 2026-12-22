@@ -8,7 +8,7 @@
 export type NodeId =
   | 'internet'
   | 'modem'
-  | 'proxmox' // the mini PC host (drawn as a frame around opnsense)
+  | 'mini-pc' // the firewall hardware (drawn as a frame around opnsense)
   | 'opnsense'
   | 'switch'
   | 'orbi'
@@ -21,7 +21,7 @@ export type NodeId =
 
 export type LinkId =
   | 'coax' // internet <-> modem (the ISP's cable plant)
-  | 'wan' // modem <-> opnsense (via the USB NIC on the Proxmox host)
+  | 'wan' // modem <-> opnsense (igc0, the M.2 adapter)
   | 'lan' // opnsense <-> switch port 1 (built-in NIC)
   | 'yellow' // switch <-> orbi
   | 'grey' // switch port 4 <-> pc
@@ -64,7 +64,7 @@ export interface TopoLink {
   labelAt?: number;
 }
 
-/** A frame drawn around nodes, e.g. the Proxmox host around the OPNsense VM. */
+/** A frame drawn around nodes, e.g. the mini PC around OPNsense. */
 export interface TopoFrame {
   id: NodeId;
   label: string;
@@ -91,7 +91,6 @@ export interface Snippet {
 
 /** Keys of the canonical config snippets in src/content/snippets.ts. */
 export type SnippetKey =
-  | 'proxmoxNetwork' // /etc/network/interfaces: vmbr0 (LAN, built-in NIC), vmbr1 (WAN, USB NIC)
   | 'opnsenseInterfaces' // WAN/LAN assignment + addressing
   | 'opnsenseOutboundNat' // automatic outbound NAT for LAN (and IoT)
   | 'opnsenseVlan20' // VLAN 20 device + IOT interface + DHCP

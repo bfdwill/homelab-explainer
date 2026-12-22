@@ -15,7 +15,7 @@ export const corePath: Lesson = {
   id: 'core-path',
   title: 'The core path',
   intro:
-    'Every request from the PC takes the same short trip: grey cable to the Cisco switch, up port 1 to the OPNsense firewall (a VM on the Proxmox mini PC), out the USB NIC to the ARRIS modem, and onto the coax to the internet.\n\n' +
+    'Every request from the PC takes the same short trip: grey cable to the Cisco switch, up port 1 to the OPNsense firewall (on its own mini PC), out its second network port to the ARRIS modem, and onto the coax to the internet.\n\n' +
     'Press an action to send a packet, then click any device to see what it does and how it is configured. Flip the modem offline to see where things stop, and what still works.',
   params: [
     {
@@ -184,7 +184,7 @@ export const corePath: Lesson = {
             ? 'Everything is connected. Press "Load a website from the PC" to follow a packet out to the internet.'
             : 'The modem has lost its signal. Press "Load a website from the PC" to see where the packet stops, then try "Ping the gateway".',
           details: [
-            'Internet → coax → ARRIS modem → USB NIC (vmbr1) → OPNsense VM → built-in NIC (vmbr0) → switch Gi1/0/1 → Gi1/0/2 → PC.',
+            'Internet → coax → ARRIS modem → igc0 (WAN) → OPNsense → em0 (LAN) → switch Gi1/0/1 → Gi1/0/2 → PC.',
             'Click any device to see what it is and how it is configured.',
           ],
         };
