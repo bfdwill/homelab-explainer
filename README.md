@@ -6,7 +6,7 @@ An interactive explainer of my real home lab network: flip switches, break thing
 
 [![How My Home Lab Is Wired: the network diagram with the IoT VLAN firewall rule blocking a scan](public/og-image.png)](https://homelab-explainer.vercel.app)
 
-Instead of reading a static diagram, you change one thing at a time (unplug a cable, flip the Orbi into router mode, turn on the IoT VLAN) and watch packets travel, get NATed, or get stopped by a firewall rule. Click any device for what it is, why it sits where it does, and the real OPNsense, Cisco IOS XE and Proxmox config behind it.
+Instead of reading a static diagram, you change one thing at a time (unplug a cable, flip the Orbi into router mode, turn on the IoT VLAN) and watch packets travel, get NATed, or get stopped by a firewall rule. Click any device for what it is, why it sits where it does, and the OPNsense and Cisco IOS XE config behind it.
 
 ## What it covers
 
@@ -22,7 +22,7 @@ Instead of reading a static diagram, you change one thing at a time (unplug a ca
 | Device | Role |
 |---|---|
 | **ARRIS cable modem** | Pure modem (no routing); hands the public IP to OPNsense. |
-| **OPNsense VM on Proxmox** | Firewall, router, NAT, DHCP and DNS. Runs on a mini PC: a **USB NIC** is the WAN bridge (`vmbr1`), the **built-in NIC** is the LAN bridge (`vmbr0`). |
+| **OPNsense on an HP ProDesk Mini** | Firewall, router, NAT, DHCP and DNS, installed directly on the mini PC. An **M.2 2.5Gb adapter** (`igc0`) is the WAN; the **built-in NIC** (`em0`) is the LAN trunk. |
 | **Cisco Catalyst 3650 24 PoE+** | Core switch. `Gi1/0/1` is an 802.1Q trunk to OPNsense: VLAN 10 native, plus 20, 30, 40 and 99. |
 | **Netgear Orbi** | WiFi in AP mode on `Gi1/0/4` (the yellow cable), so there is one network and one NAT. |
 | **PC** | Wired client on `Gi1/0/2` (the grey cable), `192.168.10.125`. |
@@ -31,11 +31,11 @@ Instead of reading a static diagram, you change one thing at a time (unplug a ca
 ```mermaid
 flowchart LR
   inet((Internet)) -- coax --> modem[ARRIS modem]
-  modem -- "USB NIC → vmbr1 (WAN)" --> opn
-  subgraph px[Proxmox mini PC]
-    opn["OPNsense VM<br/>LAN 192.168.10.1<br/>IOT 192.168.20.1"]
+  modem -- "igc0 (WAN)" --> opn
+  subgraph px[HP mini PC]
+    opn["OPNsense<br/>LAN 192.168.10.1<br/>IOT 192.168.20.1"]
   end
-  opn -- "built-in NIC → vmbr0<br/>trunk VLAN 10 + 20" --> sw[Cisco Catalyst 3650<br/>24 PoE+]
+  opn -- "em0 (LAN)<br/>trunk VLAN 10 + 20" --> sw[Cisco Catalyst 3650<br/>24 PoE+]
   sw -- "Gi1/0/4 yellow · VLAN 10" --> orbi[Netgear Orbi<br/>AP mode]
   orbi -. WiFi .-> laptop[Laptop]
   sw -- "Gi1/0/2 grey · VLAN 10" --> pc[PC]

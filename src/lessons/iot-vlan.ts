@@ -42,7 +42,7 @@ export const iotVlan: Lesson = {
     const onNotes = [
       'Switch: Gi1/0/3 is an access port in VLAN 20, so the switch puts the hub\'s untagged frames in VLAN 20; they only get an 802.1Q tag when they leave on the Gi1/0/1 trunk.',
       'Gi1/0/1 is an 802.1Q trunk: VLAN 10 untagged (native) for the LAN, VLAN 20 tagged for IoT.',
-      'Proxmox vmbr0 passes the tagged frames to the VM; OPNsense sees VLAN 20 as its own interface, vtnet0.20 (IOT, 192.168.20.1/24).',
+      'OPNsense receives the tagged frames on em0 and sees VLAN 20 as its own interface, vlan02 (IOT, 192.168.20.1/24).',
       'IOT rules, top to bottom: allow DNS to the IOT address, block the LAN, lab, management, guest, other private ranges and 100.64.0.0/10, then allow internet.',
       'The Trusted LAN can still open connections to IoT devices. State tracking lets the replies back in, but the IoT side cannot start a connection to the LAN.',
     ];
@@ -71,8 +71,8 @@ export const iotVlan: Lesson = {
           details: [
             `Sensor → hub: the reading travels over the tent link; the hub (${hubAddr}) is the device with an IP.`,
             on
-              ? 'Hub → switch Gi1/0/3 (VLAN 20) → trunk Gi1/0/1, tagged 30 → OPNsense vtnet0.20.'
-              : 'Hub → switch Gi1/0/3 → Gi1/0/1 → OPNsense LAN (vtnet0).',
+              ? 'Hub → switch Gi1/0/3 (VLAN 20) → trunk Gi1/0/1, tagged 20 → OPNsense vlan02.'
+              : 'Hub → switch Gi1/0/3 → Gi1/0/1 → OPNsense LAN (em0).',
             on
               ? 'Rule match: "allow IOT net → any" (the destination is not the LAN, so the block rule above it does not apply). Outbound NAT covers 192.168.20.0/24 too.'
               : 'Rule match: the default "allow LAN to any". Outbound NAT rewrites to 203.0.113.45.',
@@ -109,8 +109,8 @@ export const iotVlan: Lesson = {
             'Blocked: the PC is on a different subnet now, so the packet has to go through OPNsense, and the IOT rule "block IOT net → LAN net" drops it.',
           details: [
             'The hub (192.168.20.100) sees 192.168.10.125 is not on its subnet and sends to its gateway, 192.168.20.1.',
-            'The switch cannot shortcut it to Gi1/0/2: that port is VLAN 10 and the hub is VLAN 20. The only way out is up the trunk on Gi1/0/1, tagged 30.',
-            'OPNsense receives it on vtnet0.20 (IOT), evaluates the IOT rules, and the block rule matches before the allow-internet rule.',
+            'The switch cannot shortcut it to Gi1/0/2: that port is VLAN 10 and the hub is VLAN 20. The only way out is up the trunk on Gi1/0/1, tagged 20.',
+            'OPNsense receives it on vlan02 (IOT), evaluates the IOT rules, and the block rule matches before the allow-internet rule.',
             ...onNotes,
           ],
         };
@@ -140,7 +140,7 @@ export const iotVlan: Lesson = {
           status:
             'Allowed: LAN → IOT is permitted, so the PC can open the hub page at 192.168.20.100; the reply is let back in only because it belongs to that connection.',
           details: [
-            'PC → gateway 192.168.10.1 (untagged on the trunk) → OPNsense routes it to vtnet0.20 → back down the trunk tagged 30 → Gi1/0/3 → hub.',
+            'PC → gateway 192.168.10.1 (untagged on the trunk) → OPNsense routes it to vlan02 → back down the trunk tagged 20 → Gi1/0/3 → hub.',
             'The packet crosses the switch twice, once in each VLAN. That is normal for "router on a stick".',
             'OPNsense creates a state entry when the PC opens the connection. The hub reply matches it, so it passes even though IOT → LAN is blocked.',
             'To restrict LAN → IOT too, replace the blanket allow with a LAN rule that only allows the hub\'s web UI port to 192.168.20.100.',
@@ -182,15 +182,15 @@ export const iotVlan: Lesson = {
   },
   deviceNotes: {
     opnsense: {
-      body: 'VLAN 20 lives on the LAN NIC as vtnet0.20, assigned as the IOT interface (192.168.20.1/24) with its own DHCP range. Rule order on IOT matters: allow DNS, block the private networks and 100.64.0.0/10, then allow any.',
+      body: 'VLAN 20 lives on the LAN NIC as vlan02, assigned as the IOT interface (192.168.20.1/24) with its own DHCP range. Rule order on IOT matters: allow DNS, block the private networks and 100.64.0.0/10, then allow any.',
       snippets: [snippets.opnsenseVlan20, snippets.opnsenseIotRules],
     },
     switch: {
       body: 'Create VLAN 20, make Gi1/0/3 an access port in it, and turn Gi1/0/1 into a trunk carrying VLAN 10 (native, untagged) and VLAN 20 (tagged) up to OPNsense.',
       snippets: [snippets.iosVlan20, snippets.iosPort1Trunk, snippets.iosTentAccessPort],
     },
-    proxmox: {
-      body: 'The LAN bridge vmbr0 has to pass VLAN 20 tagged frames through to the OPNsense VM. Make vmbr0 VLAN-aware and leave the VM network device without a VLAN tag: the VM then receives untagged VLAN 10 plus tagged VLAN 20, and OPNsense handles the tags itself on vtnet0.20.',
+    'mini-pc': {
+      body: 'One cable carries both networks into em0: VLAN 10 untagged and VLAN 20 tagged. OPNsense splits them itself, so IoT needs no extra network port.',
     },
     'tent-hub': {
       body: 'On VLAN 20 the hub gets 192.168.20.100 (by DHCP on the IOT interface), with gateway and DNS 192.168.20.1. It can reach the internet and the firewall DNS, but not 192.168.10.0/24.',

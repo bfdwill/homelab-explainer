@@ -27,39 +27,37 @@ export const devices: Record<NodeId, DeviceInfo> = {
     facts: [
       { label: 'Role', value: 'Bridge: coax (DOCSIS) to Ethernet' },
       { label: 'Routing / NAT', value: 'None' },
-      { label: 'Ethernet port', value: 'To the USB NIC on the Proxmox host (OPNsense WAN)' },
+      { label: 'Ethernet port', value: 'To igc0 on the firewall mini PC (OPNsense WAN)' },
       { label: 'Tip', value: 'If you swap the device behind it, power-cycle the modem so it learns the new MAC' },
     ],
   },
 
-  proxmox: {
-    id: 'proxmox',
-    name: 'Proxmox host (mini PC)',
-    model: 'Mini PC running Proxmox VE',
-    what:
-      'A small, low-power PC running Proxmox VE, a hypervisor that runs virtual machines. Its job here is to host the OPNsense firewall as a VM.',
+  'mini-pc': {
+    id: 'mini-pc',
+    name: 'Firewall mini PC',
+    model: 'HP ProDesk Mini',
+    what: 'A small, low-power PC dedicated to one job: running the OPNsense firewall directly on the hardware.',
     why:
-      'It has two network ports, the built-in NIC plus a USB NIC, which is exactly what a firewall needs: one facing the modem, one facing the house. Each NIC is attached to a Linux bridge, and OPNsense gets one virtual NIC on each bridge. The host itself has no IP on the WAN bridge, so it is not exposed to the internet.',
+      'It has two network ports, which is what a firewall needs: one facing the modem, one facing the house. The built-in port handles the LAN, and an added M.2 Ethernet adapter handles the WAN.',
     facts: [
-      { label: 'Built-in NIC', value: 'vmbr0, LAN side, cabled to switch Gi1/0/1' },
-      { label: 'USB NIC', value: 'vmbr1, WAN side, cabled to the ARRIS modem' },
-      { label: 'Guest', value: 'OPNsense VM (vtnet0 on vmbr0, vtnet1 on vmbr1)' },
+      { label: 'Built-in NIC', value: 'em0, LAN side, cabled to switch Gi1/0/1' },
+      { label: 'M.2 2.5Gb adapter', value: 'igc0, WAN side, cabled to the ARRIS modem' },
+      { label: 'Runs', value: 'OPNsense, installed directly (no virtual machine)' },
     ],
-    snippets: [snippets.proxmoxNetwork],
   },
 
   opnsense: {
     id: 'opnsense',
-    name: 'OPNsense firewall (VM)',
-    model: 'OPNsense, virtual machine on Proxmox',
+    name: 'OPNsense firewall',
+    model: 'OPNsense on an HP ProDesk Mini',
     what:
       "The house's router and firewall. It holds the public IP on its WAN, hands out addresses on the LAN with DHCP, answers DNS with Unbound, and decides which traffic is allowed between networks.",
     why:
       'Every packet leaving or entering the house passes through it, so this is where NAT (many private addresses sharing one public one) and security rules live. It is also the gateway for the IoT VLAN.',
     facts: [
-      { label: 'WAN', value: 'vtnet1 on vmbr1, DHCP from ISP (e.g. 203.0.113.45)' },
-      { label: 'LAN', value: 'vtnet0 on vmbr0, 192.168.10.1/24' },
-      { label: 'IoT', value: 'vtnet0.20, 192.168.20.1/24' },
+      { label: 'WAN', value: 'igc0, DHCP from ISP (e.g. 203.0.113.45)' },
+      { label: 'LAN', value: 'em0, 192.168.10.1/24' },
+      { label: 'IoT', value: 'vlan02 (em0, tag 20), 192.168.20.1/24' },
       { label: 'Services', value: 'DHCP, DNS (Unbound), outbound NAT, firewall rules' },
     ],
     snippets: [snippets.opnsenseInterfaces, snippets.opnsenseOutboundNat],
