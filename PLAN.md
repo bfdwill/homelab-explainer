@@ -31,7 +31,7 @@ src/lessons/*.ts        one declarative object per lesson       (B)
 src/lessons/index.ts    ordered lesson registry                 (B)
 src/content/devices.ts  base DeviceInfo per node                (B)
 src/content/snippets.ts canonical OPNsense / IOS configs (D)
-README.md, docs/        README, diagram, screenshot             (D, lead adds screenshot)
+README.md, public/      README, diagram, preview picture        (D, lead adds picture)
 ```
 
 ## Data flow
