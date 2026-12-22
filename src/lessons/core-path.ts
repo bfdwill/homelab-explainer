@@ -1,6 +1,6 @@
 import type { Flow, Lesson, NodeId, NodeState, SolveResult } from '../types';
 
-// The Orbi stays visible (yellow cable on Gi1/0/2) so the whole core setup is on screen.
+// The Orbi stays visible (yellow cable on Gi1/0/4) so the whole core setup is on screen.
 const hidden: Partial<Record<NodeId, NodeState>> = {
   laptop: 'hidden',
   'tent-hub': 'hidden',
@@ -32,7 +32,7 @@ export const corePath: Lesson = {
     { id: 'web', label: 'Load a website from the PC', description: 'An HTTPS request leaves the house.' },
     { id: 'reply', label: 'Reply comes back', description: 'The web server answers.' },
     { id: 'dns', label: 'DNS lookup', description: 'The PC asks for the IP of a name.' },
-    { id: 'ping-gw', label: 'Ping the gateway', description: 'PC pings OPNsense at 192.168.1.1.' },
+    { id: 'ping-gw', label: 'Ping the gateway', description: 'PC pings OPNsense at 192.168.10.1.' },
   ],
   solve({ params, action }): SolveResult {
     const online = params.modemOnline !== false;
@@ -40,8 +40,8 @@ export const corePath: Lesson = {
     if (!online) nodes.modem = 'warn';
     const links: SolveResult['links'] = online ? {} : { coax: 'down' };
     const linkLabels: SolveResult['linkLabels'] = {
-      grey: 'Gi1/0/4',
-      yellow: 'Gi1/0/2',
+      grey: 'Gi1/0/2',
+      yellow: 'Gi1/0/4',
       lan: 'Gi1/0/1',
       wan: online ? 'WAN 203.0.113.45' : 'WAN (no lease)',
     };
@@ -57,11 +57,11 @@ export const corePath: Lesson = {
             ...base,
             flows: [{ path: toNet, verdict: 'nat', natAt: ['opnsense'], label: 'HTTPS' }],
             status:
-              'The request leaves the PC as 192.168.1.50, and OPNsense rewrites the source to the public IP 203.0.113.45 before it goes out the modem.',
+              'The request leaves the PC as 192.168.10.125, and OPNsense rewrites the source to the public IP 203.0.113.45 before it goes out the modem.',
             details: [
-              'PC (192.168.1.50): the destination is not on 192.168.1.0/24, so it sends the frame to its default gateway, 192.168.1.1.',
-              'Switch: learns the PC MAC on Gi1/0/4 and forwards the frame out Gi1/0/1 toward the OPNsense MAC. It never looks at IP addresses.',
-              'OPNsense: LAN rules allow it, outbound NAT swaps the source 192.168.1.50 for 203.0.113.45 (and picks a source port), and it records the mapping in its state table.',
+              'PC (192.168.10.125): the destination is not on 192.168.10.0/24, so it sends the frame to its default gateway, 192.168.10.1.',
+              'Switch: learns the PC MAC on Gi1/0/2 and forwards the frame out Gi1/0/1 toward the OPNsense MAC. It never looks at IP addresses.',
+              'OPNsense: LAN rules allow it, outbound NAT swaps the source 192.168.10.125 for 203.0.113.45 (and picks a source port), and it records the mapping in its state table.',
               'Modem: bridges the Ethernet frame onto the coax as DOCSIS. No routing, no NAT.',
               'Internet: the server only ever sees 203.0.113.45.',
             ],
@@ -93,12 +93,12 @@ export const corePath: Lesson = {
               },
             ],
             status:
-              'The reply is addressed to 203.0.113.45; OPNsense finds the matching state entry, rewrites the destination back to 192.168.1.50 and passes it to the PC.',
+              'The reply is addressed to 203.0.113.45; OPNsense finds the matching state entry, rewrites the destination back to 192.168.10.125 and passes it to the PC.',
             details: [
               'Internet: the server replies to the only address it knows, 203.0.113.45.',
               'Modem: bridges it from coax to Ethernet, unchanged.',
-              'OPNsense: unsolicited inbound traffic is blocked on WAN by default, but this packet matches the state created by the outgoing request, so it is allowed and un-NATed to 192.168.1.50.',
-              'Switch: forwards it out Gi1/0/4, where it learned the PC MAC.',
+              'OPNsense: unsolicited inbound traffic is blocked on WAN by default, but this packet matches the state created by the outgoing request, so it is allowed and un-NATed to 192.168.10.125.',
+              'Switch: forwards it out Gi1/0/2, where it learned the PC MAC.',
               'PC: the browser gets its page.',
             ],
           };
@@ -130,9 +130,9 @@ export const corePath: Lesson = {
               { path: ['opnsense', 'modem', 'internet'], verdict: 'allow', label: 'DNS (if not cached)' },
             ],
             status:
-              'The PC asks OPNsense at 192.168.1.1; Unbound answers from its cache, or looks the name up on the internet first if it has not seen it recently.',
+              'The PC asks OPNsense at 192.168.10.1; Unbound answers from its cache, or looks the name up on the internet first if it has not seen it recently.',
             details: [
-              'PC: DHCP told it to use 192.168.1.1 as its DNS server, so the query (UDP 53) goes to OPNsense.',
+              'PC: DHCP told it to use 192.168.10.1 as its DNS server, so the query (UDP 53) goes to OPNsense.',
               'Switch: forwards it out Gi1/0/1 like any other frame.',
               'OPNsense (Unbound): if the name is cached, it answers right away. Otherwise it resolves it itself, sending queries out the WAN from its own public IP.',
               'Because the query stops at the firewall, DNS can keep answering cached names even when the internet is down.',
@@ -163,12 +163,12 @@ export const corePath: Lesson = {
             { path: ['opnsense', 'switch', 'pc'], verdict: 'allow', label: 'pong' },
           ],
           status: online
-            ? 'The PC pings 192.168.1.1 and OPNsense answers; the LAN half of the path is healthy.'
+            ? 'The PC pings 192.168.10.1 and OPNsense answers; the LAN half of the path is healthy.'
             : 'The gateway still answers even with the modem offline, which tells you the LAN is fine and the problem is upstream.',
           details: [
             'Ping the gateway first when "the internet is down": it splits the problem in half.',
             'Gateway answers: PC, cable, switch and firewall are fine. Look at the WAN, the modem, or the ISP.',
-            'Gateway does not answer: look at the PC, the grey cable, Gi1/0/4, or the switch uplink.',
+            'Gateway does not answer: look at the PC, the grey cable, Gi1/0/2, or the switch uplink.',
             online
               ? 'Next step would be pinging a public IP, then a name, to separate routing from DNS.'
               : 'Here the modem lights and the OPNsense WAN status are the next things to check.',
@@ -184,7 +184,7 @@ export const corePath: Lesson = {
             ? 'Everything is connected. Press "Load a website from the PC" to follow a packet out to the internet.'
             : 'The modem has lost its signal. Press "Load a website from the PC" to see where the packet stops, then try "Ping the gateway".',
           details: [
-            'Internet → coax → ARRIS modem → USB NIC (vmbr1) → OPNsense VM → built-in NIC (vmbr0) → switch Gi1/0/1 → Gi1/0/4 → PC.',
+            'Internet → coax → ARRIS modem → USB NIC (vmbr1) → OPNsense VM → built-in NIC (vmbr0) → switch Gi1/0/1 → Gi1/0/2 → PC.',
             'Click any device to see what it is and how it is configured.',
           ],
         };

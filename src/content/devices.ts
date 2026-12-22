@@ -55,11 +55,11 @@ export const devices: Record<NodeId, DeviceInfo> = {
     what:
       "The house's router and firewall. It holds the public IP on its WAN, hands out addresses on the LAN with DHCP, answers DNS with Unbound, and decides which traffic is allowed between networks.",
     why:
-      'Every packet leaving or entering the house passes through it, so this is where NAT (many private addresses sharing one public one) and security rules live. Later it also becomes the gateway for the IoT VLAN.',
+      'Every packet leaving or entering the house passes through it, so this is where NAT (many private addresses sharing one public one) and security rules live. It is also the gateway for the IoT VLAN.',
     facts: [
       { label: 'WAN', value: 'vtnet1 on vmbr1, DHCP from ISP (e.g. 203.0.113.45)' },
-      { label: 'LAN', value: 'vtnet0 on vmbr0, 192.168.1.1/24' },
-      { label: 'IoT (planned)', value: 'vtnet0.30, 192.168.30.1/24' },
+      { label: 'LAN', value: 'vtnet0 on vmbr0, 192.168.10.1/24' },
+      { label: 'IoT', value: 'vtnet0.20, 192.168.20.1/24' },
       { label: 'Services', value: 'DHCP, DNS (Unbound), outbound NAT, firewall rules' },
     ],
     snippets: [snippets.opnsenseInterfaces, snippets.opnsenseOutboundNat],
@@ -74,14 +74,14 @@ export const devices: Record<NodeId, DeviceInfo> = {
     why:
       "It is the hub of the wired network. Port 1 goes up to OPNsense, and everything else plugs in below it. Because it's managed, you can see link status, errors and VLANs on every port.",
     facts: [
-      { label: 'Management IP', value: '192.168.1.3 (VLAN 1 SVI)' },
-      { label: 'Default gateway', value: '192.168.1.1 (OPNsense)' },
-      { label: 'Gi1/0/1', value: 'Uplink to OPNsense LAN' },
-      { label: 'Gi1/0/2', value: 'Yellow cable to the Orbi' },
-      { label: 'Gi1/0/4', value: 'Grey cable to the PC' },
-      { label: 'Gi1/0/10', value: 'Tent hub (planned, VLAN 30)' },
+      { label: 'Management IP', value: '192.168.99.2 (VLAN 99 SVI)' },
+      { label: 'Default gateway', value: '192.168.99.1 (OPNsense)' },
+      { label: 'Gi1/0/1', value: 'Trunk to OPNsense (native VLAN 10)' },
+      { label: 'Gi1/0/4', value: 'Yellow cable to the Orbi (trunk, native VLAN 10)' },
+      { label: 'Gi1/0/2', value: 'Grey cable to the PC' },
+      { label: 'Gi1/0/3', value: 'Tent hub (access, VLAN 20)' },
     ],
-    snippets: [snippets.iosBaseline, snippets.iosPort1Access, snippets.iosPcPort, snippets.iosOrbiPort],
+    snippets: [snippets.iosBaseline, snippets.iosPort1Trunk, snippets.iosPcPort, snippets.iosOrbiPort],
   },
 
   orbi: {
@@ -91,15 +91,14 @@ export const devices: Record<NodeId, DeviceInfo> = {
     what:
       'A mesh WiFi system. It can run as a full router (its own DHCP, NAT and firewall) or as a plain access point that just bridges WiFi clients onto the wired LAN.',
     why:
-      "It gives the house WiFi. It hangs off the switch on the yellow cable rather than sitting at the edge, because OPNsense is the real router. It runs in AP mode, so WiFi devices land on the same 192.168.1.x LAN as everything else and OPNsense is the only router, DHCP server and NAT.",
+      "It gives the house WiFi. It hangs off the switch on the yellow cable rather than sitting at the edge, because OPNsense is the real router. It runs in AP mode, so WiFi devices land on the same 192.168.10.x LAN as everything else and OPNsense is the only router, DHCP server and NAT.",
     facts: [
-      { label: 'Switch port', value: 'Gi1/0/2 (yellow cable), plugs into the Orbi WAN/Internet port' },
+      { label: 'Switch port', value: 'Gi1/0/4 (yellow cable), plugs into the Orbi WAN/Internet port' },
       { label: 'Mode', value: 'AP mode (bridges WiFi onto the LAN)' },
-      { label: 'Address', value: '192.168.1.2 (DHCP reservation in OPNsense)' },
-      { label: 'WiFi clients', value: '192.168.1.x from OPNsense DHCP' },
-      { label: 'Router mode (not used)', value: 'Would be WAN 192.168.1.2, own LAN 10.0.0.0/24, gateway 10.0.0.1' },
+      { label: 'Address', value: 'From OPNsense DHCP (192.168.10.20 shown as an example)' },
+      { label: 'WiFi clients', value: '192.168.10.x from OPNsense DHCP' },
+      { label: 'Router mode (not used)', value: 'Would be WAN 192.168.10.20, own LAN 192.168.1.0/24, gateway 192.168.1.1' },
       { label: 'Power', value: 'Its own power adapter (not PoE)' },
-      { label: 'Current state', value: 'Link on Gi1/0/2 is down' },
     ],
     snippets: [snippets.orbiApMode, snippets.orbiRouterMode],
   },
@@ -111,8 +110,8 @@ export const devices: Record<NodeId, DeviceInfo> = {
     why:
       "It stands in for every WiFi device in the house. Because the Orbi is in AP mode, it gets its address from OPNsense, just like the wired PC.",
     facts: [
-      { label: 'Address', value: '192.168.1.x from OPNsense DHCP, gateway 192.168.1.1' },
-      { label: 'If the Orbi were a router', value: '10.0.0.x from the Orbi, gateway 10.0.0.1' },
+      { label: 'Address', value: '192.168.10.x from OPNsense DHCP, gateway 192.168.10.1' },
+      { label: 'If the Orbi were a router', value: '192.168.1.x from the Orbi, gateway 192.168.1.1' },
       { label: 'Connection', value: 'WiFi to the Orbi' },
     ],
   },
@@ -124,9 +123,9 @@ export const devices: Record<NodeId, DeviceInfo> = {
     why:
       'A wired port gives it full gigabit speed and the lowest latency. It sits directly on the main LAN, the trusted network.',
     facts: [
-      { label: 'IP', value: '192.168.1.50' },
-      { label: 'Gateway / DNS', value: '192.168.1.1 (OPNsense)' },
-      { label: 'Switch port', value: 'Gi1/0/4 (grey cable), access VLAN 1' },
+      { label: 'IP', value: '192.168.10.125' },
+      { label: 'Gateway / DNS', value: '192.168.10.1 (OPNsense)' },
+      { label: 'Switch port', value: 'Gi1/0/2 (grey cable), access VLAN 10' },
     ],
   },
 
@@ -137,11 +136,11 @@ export const devices: Record<NodeId, DeviceInfo> = {
     what:
       'The controller for the smart grow tent. It is wired to the switch and talks to the sensor, fan and light, and to its vendor cloud for the phone app.',
     why:
-      "IoT gear is the least trustworthy thing on a network: closed firmware, rare updates, and it phones home. That's why the plan puts it on its own IoT VLAN, where it can reach the internet but not the PC.",
+      "IoT gear is the least trustworthy thing on a network: closed firmware, rare updates, and it phones home. That's why it belongs on its own IoT VLAN, where it can reach the internet but not the PC.",
     facts: [
-      { label: 'Switch port', value: 'Gi1/0/10' },
-      { label: 'Planned VLAN', value: 'VLAN 30 (IOT), access port' },
-      { label: 'Planned IP', value: '192.168.30.20, gateway 192.168.30.1' },
+      { label: 'Switch port', value: 'Gi1/0/3' },
+      { label: 'VLAN', value: 'VLAN 20 (IOT), access port' },
+      { label: 'IP', value: '192.168.20.x by DHCP, gateway 192.168.20.1' },
     ],
   },
 
